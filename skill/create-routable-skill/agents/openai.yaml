@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Routable Skill"
+  short_description: "Create skills with clear routing boundaries"
+  default_prompt: "Use $create-routable-skill to create a Skill with explicit triggers, exclusions, conflict checks, and routing tests."

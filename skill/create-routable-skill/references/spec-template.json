@@ -1,0 +1,51 @@
+{
+  "mode": "create",
+  "existing_skill_path": null,
+  "name": "verb-led-skill-name",
+  "purpose": "One coherent user outcome.",
+  "description": "State what the skill does and concrete situations that should use it. Do not use it for the nearest adjacent intents.",
+  "triggers": [
+    "First natural request that must select the skill.",
+    "Second natural request using different vocabulary.",
+    "Third natural request with an explicit artifact or environment."
+  ],
+  "exclusions": [
+    "Related request that must not select the skill.",
+    "Request owned by the nearest neighboring skill.",
+    "Request that shares keywords but requires a different outcome."
+  ],
+  "confusable_skills": [
+    {
+      "name": "nearest-neighbor",
+      "select_target_when": "Observable condition favoring the target.",
+      "select_neighbor_when": "Observable condition favoring the neighbor."
+    }
+  ],
+  "inputs": ["Required or optional user inputs."],
+  "outputs": ["Produced artifact or result."],
+  "resources": {
+    "scripts": [],
+    "references": [],
+    "assets": []
+  },
+  "routing_tests": {
+    "positive": [
+      {"prompt": "Positive request one."},
+      {"prompt": "Positive request two."},
+      {"prompt": "Positive request three."}
+    ],
+    "negative": [
+      {"prompt": "Negative request one.", "alternative": "other-skill-or-no-skill"},
+      {"prompt": "Negative request two.", "alternative": "other-skill-or-no-skill"},
+      {"prompt": "Negative request three.", "alternative": "other-skill-or-no-skill"}
+    ],
+    "confusable": [
+      {"prompt": "Boundary request selecting target.", "expected": "select", "neighbor": "nearest-neighbor"},
+      {"prompt": "Boundary request selecting neighbor.", "expected": "reject", "neighbor": "nearest-neighbor"}
+    ],
+    "composition": [
+      {"prompt": "Request needing multiple skills.", "primary": "verb-led-skill-name", "supporting": ["another-skill"]}
+    ],
+    "composition_rationale": "Explain why composition applies, or why the array is empty."
+  }
+}

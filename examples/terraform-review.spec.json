@@ -1,0 +1,119 @@
+{
+  "mode": "create",
+  "existing_skill_path": null,
+  "name": "review-terraform-modules",
+  "purpose": "Produce evidence-backed findings for existing Terraform modules without authoring infrastructure, operating Terraform, or designing cloud architecture.",
+  "description": "Statically review existing Terraform module source, directories, or pull-request diffs for correctness, security, interface quality, constraints, maintainability, testing, and compatibility risks. Use when the requested outcome is an audit with findings tied to concrete Terraform code. Do not use to create infrastructure code, run or troubleshoot Terraform commands, manage state, or provide greenfield cloud architecture advice.",
+  "triggers": [
+    "Review this Terraform VPC module and flag security, correctness, and maintainability problems.",
+    "Audit the variables, outputs, provider constraints, and backward compatibility of modules/networking.",
+    "Inspect this pull-request diff for breaking module changes or unsafe resource behavior."
+  ],
+  "exclusions": [
+    "Write a Terraform module that creates an EKS cluster and its networking.",
+    "Run terraform plan and apply these changes to my AWS account.",
+    "Design a highly available multi-region AWS architecture."
+  ],
+  "confusable_skills": [
+    {
+      "name": "infrastructure-coding",
+      "select_target_when": "The user supplies existing Terraform module code or a diff and requests findings or an audit.",
+      "select_neighbor_when": "The requested outcome is new infrastructure code or implementation."
+    },
+    {
+      "name": "terraform-operations",
+      "select_target_when": "The work is static source inspection without operating Terraform against a workspace or state.",
+      "select_neighbor_when": "The user asks to run, diagnose, or manage Terraform commands, providers, backends, workspaces, or state."
+    },
+    {
+      "name": "cloud-architecture",
+      "select_target_when": "Architecture observations are findings grounded in a concrete Terraform module under review.",
+      "select_neighbor_when": "The user wants system design or cloud service selection without a concrete module-review artifact."
+    }
+  ],
+  "inputs": [
+    "A Terraform module directory, relevant .tf files, repository reference, or pull-request diff.",
+    "Optional review priorities and target Terraform or provider versions."
+  ],
+  "outputs": [
+    "Prioritized findings with severity, evidence, impact, and remediation.",
+    "Explicit limitations for behavior that static review cannot establish."
+  ],
+  "resources": {
+    "scripts": [],
+    "references": [
+      "Terraform module review checklist",
+      "Severity and evidence model"
+    ],
+    "assets": []
+  },
+  "routing_tests": {
+    "positive": [
+      {
+        "prompt": "Audit this reusable Terraform IAM module for privilege-escalation risks and weak input validation."
+      },
+      {
+        "prompt": "Check this module upgrade diff for breaking outputs, replacement hazards, and provider-version problems."
+      },
+      {
+        "prompt": "Review modules/rds as a reusable module and give me prioritized findings with file references."
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Build a Terraform module for an Azure hub-and-spoke network.",
+        "alternative": "infrastructure-coding"
+      },
+      {
+        "prompt": "Run terraform init and plan in this repository.",
+        "alternative": "terraform-operations"
+      },
+      {
+        "prompt": "Should we use AWS Transit Gateway or VPC peering?",
+        "alternative": "cloud-architecture"
+      }
+    ],
+    "confusable": [
+      {
+        "prompt": "Inspect modules/eks and report concrete defects without changing anything.",
+        "expected": "select",
+        "neighbor": "infrastructure-coding"
+      },
+      {
+        "prompt": "Add managed node groups to modules/eks and update its examples.",
+        "expected": "reject",
+        "neighbor": "infrastructure-coding"
+      },
+      {
+        "prompt": "Review this module source statically; do not invoke Terraform or access state.",
+        "expected": "select",
+        "neighbor": "terraform-operations"
+      },
+      {
+        "prompt": "Execute terraform plan, inspect state drift, and fix the provider failure.",
+        "expected": "reject",
+        "neighbor": "terraform-operations"
+      },
+      {
+        "prompt": "Review this concrete multi-region module and flag architectural risks evidenced by its resources.",
+        "expected": "select",
+        "neighbor": "cloud-architecture"
+      },
+      {
+        "prompt": "Propose a multi-region cloud architecture before we write infrastructure code.",
+        "expected": "reject",
+        "neighbor": "cloud-architecture"
+      }
+    ],
+    "composition": [
+      {
+        "prompt": "Review this Terraform module, then turn the findings into a polished Word audit report.",
+        "primary": "review-terraform-modules",
+        "supporting": [
+          "documents"
+        ]
+      }
+    ],
+    "composition_rationale": "Terraform review owns the substantive findings; a document skill packages them into the requested artifact."
+  }
+}
