@@ -100,11 +100,18 @@ def validate(spec: dict[str, Any]) -> tuple[list[str], list[str]]:
         errors.append("routing_tests must be an object")
         return errors, warnings
 
-    requirements = {"positive": 3, "negative": 3, "confusable": 2}
+    requirements = {
+        "positive": 3,
+        "negative": 3,
+        "confusable": 2 if isinstance(neighbors, list) and neighbors else 0,
+    }
     all_prompts: list[str] = []
     for category, minimum in requirements.items():
         cases = tests.get(category)
-        if not isinstance(cases, list) or len(cases) < minimum:
+        if not isinstance(cases, list):
+            errors.append(f"routing_tests.{category} must be an array")
+            continue
+        if len(cases) < minimum:
             errors.append(f"routing_tests.{category} must contain at least {minimum} cases")
             continue
         for index, case in enumerate(cases):

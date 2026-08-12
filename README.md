@@ -7,7 +7,7 @@
 
 Design Codex skills that agents can select reliably—not just skills that work after they are selected.
 
-`create-routable-skill` turns skill creation into a routing-contract workflow. It defines positive triggers, explicit exclusions, neighboring-skill boundaries, and executable regression cases before a skill is shipped.
+`create-routable-skill` turns skill creation into a routing-contract workflow. It defines positive triggers, explicit exclusions, neighboring-skill boundaries, and machine-readable regression cases before a skill is shipped.
 
 ## Why this exists
 
@@ -25,8 +25,9 @@ flowchart LR
     A["Real user requests"] --> B["Positive and negative boundaries"]
     B --> C["Catalog collision scan"]
     C --> D["Routable name + description"]
-    D --> E["Positive / negative / confusable / composition tests"]
-    E --> F["Validated Skill"]
+    D --> E["Deterministic + optional semantic review"]
+    E --> F["Positive / negative / confusable / composition tests"]
+    F --> G["Observed-route evaluation"]
 ```
 
 ## What it does
@@ -36,7 +37,13 @@ flowchart LR
 - Scans installed skill metadata for likely lexical collisions.
 - Generates a structured routing specification.
 - Validates creation and update contracts deterministically.
+- Reports two-sided coverage for every declared confusable-skill boundary using a stable finding schema.
+- Defines an optional semantic-review contract without requiring an LLM or treating review as runtime evidence.
+- Benchmarks any contract-compatible human or LLM semantic reviewer against curated required, allowed, forbidden, clean, and abstention fixtures.
+- Prepares expectation-isolated reviewer payloads, captures external JSONL, verifies suite/run identity, and delegates blind-run scoring without invoking a model.
 - Compiles routing cases into JSONL fixtures.
+- Scores externally captured fresh-context observations while separating direct, inferred, and unobservable evidence.
+- Produces category metrics and case-level regression reports without claiming hidden router telemetry.
 - Enforces progressive disclosure between metadata, `SKILL.md`, references, scripts, and assets.
 - Keeps routing quality separate from task-execution quality.
 
@@ -46,7 +53,11 @@ flowchart LR
 - It does not install or execute existing skills.
 - It does not create plugins.
 - It does not provide a production embedding index, Top-K retriever, or learned runtime router.
+- It does not invoke a private Codex Router API, launch generic prompt evaluations, or observe hidden candidate scores.
 - Its catalog analyzer generates inspection candidates; lexical scores are not proof of semantic conflict.
+- Specification review does not replace observed-route evaluation, and observed success does not prove a maintainable specification.
+- Its semantic benchmark tests reviewer behavior on curated fixtures; it does not judge a runtime Router or require a model SDK.
+- Its blind protocol prevents accidental expectation export and cross-suite mixing; it cannot prove that an external reviewer had no other access to the answers.
 
 ## Install
 
@@ -124,11 +135,19 @@ skill/create-routable-skill/
 ├── agents/openai.yaml
 ├── references/
 │   ├── evaluation.md
+│   ├── review.md
+│   ├── semantic-benchmark.md
+│   ├── semantic-review-fixtures.json
+│   ├── semantic-review-reference-output.jsonl
 │   ├── routing-contract.md
 │   └── spec-template.json
 └── scripts/
     ├── analyze_skill_catalog.py
+    ├── benchmark_semantic_review.py
+    ├── evaluate_routing.py
     ├── generate_routing_tests.py
+    ├── run_blind_semantic_benchmark.py
+    ├── review_routing_spec.py
     └── validate_routing_spec.py
 ```
 
@@ -150,6 +169,41 @@ python skill/create-routable-skill/scripts/analyze_skill_catalog.py \
 ```
 
 Use one or more `--root` arguments to scan custom skill directories.
+The JSON `level` field remains for backward compatibility and means only a lexical inspection band; text output labels it `LEX-*`, not conflict severity.
+
+### Review specification boundaries
+
+```bash
+python skill/create-routable-skill/scripts/review_routing_spec.py \
+  examples/terraform-review.spec.json \
+  --format json \
+  --fail-on error
+```
+
+The report contains structural findings and declared-neighbor coverage. Optional `--catalog-root` arguments add factual presence checks limited to those roots. See [`references/review.md`](skill/create-routable-skill/references/review.md) for the unified finding and optional semantic-review contracts.
+
+### Benchmark a semantic reviewer
+
+```bash
+python skill/create-routable-skill/scripts/benchmark_semantic_review.py \
+  skill/create-routable-skill/references/semantic-review-fixtures.json \
+  --outputs skill/create-routable-skill/references/semantic-review-reference-output.jsonl \
+  --format text \
+  --fail-on benchmark
+```
+
+The reference output is one valid contract example, not an exact-match semantic answer key. The scorer measures fixture-defined reviewer behavior, evidence compliance, abstention, clean-control precision, and overclaims. It never executes or scores a runtime Router. See [`semantic-benchmark.md`](skill/create-routable-skill/references/semantic-benchmark.md).
+
+### Run an expectation-isolated semantic-review pilot
+
+```bash
+python skill/create-routable-skill/scripts/run_blind_semantic_benchmark.py prepare \
+  skill/create-routable-skill/references/semantic-review-fixtures.json \
+  --payload run/reviewer-payload.json \
+  --manifest run/manifest.json
+```
+
+Give only the generated payload and public reviewer-output contract to each external reviewer. Use the runner's `capture`, `verify`, and `score` subcommands after receiving JSONL. The protocol binds artifacts and delegates to the existing scorer; it does not call a model or guarantee that a reviewer lacked other context. See [`semantic-benchmark.md`](skill/create-routable-skill/references/semantic-benchmark.md#blind-benchmark-protocol).
 
 ### Generate the routing fixture
 
@@ -158,6 +212,21 @@ python skill/create-routable-skill/scripts/generate_routing_tests.py \
   examples/terraform-review.spec.json \
   --output examples/terraform-review.routing-tests.jsonl
 ```
+
+### Evaluate observed routes
+
+Capture fresh-context outcomes using the observation contract in
+[`references/evaluation.md`](skill/create-routable-skill/references/evaluation.md),
+then score them deterministically:
+
+```bash
+python skill/create-routable-skill/scripts/evaluate_routing.py \
+  examples/terraform-review.routing-tests.jsonl \
+  --observations path/to/observations.jsonl \
+  --output path/to/routing-report.json
+```
+
+The evaluator does not submit prompts or inspect an internal router. An external runtime adapter owns prompt execution and must label evidence as direct, inferred, or unobservable.
 
 ## Evaluation model
 
@@ -169,6 +238,8 @@ python skill/create-routable-skill/scripts/generate_routing_tests.py \
 | Composition | Can it identify the primary skill and supporting skills? |
 
 Task completion and routing correctness are scored separately. Completing a task without selecting the intended skill is still a routing failure.
+
+The strongest report is not the one with the highest unsupported number; it is the one that states direct-evidence coverage, preserves unobservable cases, and identifies case-level regressions.
 
 ## Development
 

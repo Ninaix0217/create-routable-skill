@@ -178,6 +178,10 @@ def main() -> int:
         "roots": [str(root) for root in roots],
         "skills_scanned": len(records),
         "method": "lexical candidate generation: 80% token/CJK n-gram Jaccard + 20% name similarity",
+        "level_semantics": (
+            "low/medium/high are backward-compatible lexical inspection bands, not "
+            "conflict severity, routing probability, or production accuracy"
+        ),
         "limitations": "Scores identify candidates for human/agent inspection; they do not prove semantic conflict or production router behavior.",
         "warnings": spec_warnings + scan_warnings,
         "matches": results,
@@ -193,10 +197,17 @@ def main() -> int:
         for item in results:
             shared = ", ".join(item["shared_features"]) or "none"
             declared = " declared-neighbor" if item["declared_neighbor"] else ""
-            print(f"{item['level'].upper():6} {item['score']:.4f} {item['name']}{declared}  shared={shared}")
+            band = f"LEX-{item['level'].upper()}"
+            print(f"{band:10} {item['score']:.4f} {item['name']}{declared}  shared={shared}")
             print(f"       {item['path']}")
 
     thresholds = {"medium": {"medium", "high"}, "high": {"high"}}
+    if args.fail_on != "never":
+        print(
+            "WARNING: --fail-on gates lexical inspection bands only; it does not "
+            "establish semantic conflict.",
+            file=sys.stderr,
+        )
     if args.fail_on != "never" and any(item["level"] in thresholds[args.fail_on] for item in results):
         return 3
     return 0

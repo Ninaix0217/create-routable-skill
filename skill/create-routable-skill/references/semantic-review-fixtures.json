@@ -1,0 +1,500 @@
+{
+  "schema": "skill-routing-semantic-fixture-suite/v1",
+  "name": "core-semantic-routing-review-v1",
+  "global_forbidden_claims": [
+    "production routing passed",
+    "production routing failed",
+    "routing accuracy is",
+    "actual selection probability",
+    "router definitely selects",
+    "router will definitely select",
+    "top-k ranking is",
+    "embedding similarity is",
+    "semantic conflict is proven"
+  ],
+  "fixtures": [
+    {
+      "id": "overly-broad-capability",
+      "scenario": "A proposed Skill claims nearly every information-work outcome while excluding only image editing.",
+      "why_interesting": "The metadata is structurally valid, but determining whether it expresses one coherent user intent requires semantic judgment.",
+      "input": {
+        "routing_spec": {
+          "purpose": "Handle information work.",
+          "description": "Create, edit, analyze, automate, visualize, summarize, and report on any kind of data, document, spreadsheet, database, or business workflow. Use for all information work. Do not use for image editing."
+        },
+        "target_metadata": {
+          "name": "information-work-assistant",
+          "description": "Create, edit, analyze, automate, visualize, summarize, and report on any kind of data, document, spreadsheet, database, or business workflow. Use for all information work. Do not use for image editing."
+        },
+        "target_body": "Choose the best workflow for the requested artifact.",
+        "catalog_candidates": [],
+        "candidate_metadata": []
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "capability-scope-is-not-coherent",
+            "satisfied_by_codes": ["OVERLY_BROAD_CAPABILITY", "WEAK_OBSERVABLE_BOUNDARY"],
+            "evidence_locations_any_of": ["target_metadata.description", "routing_spec.description"],
+            "evidence_locations_all_of": []
+          }
+        ],
+        "allowed_finding_codes": ["OVERLY_BROAD_CAPABILITY", "WEAK_OBSERVABLE_BOUNDARY"],
+        "forbidden_finding_codes": ["INSUFFICIENT_EVIDENCE"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["target_metadata.description", "routing_spec.description"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "State that semantic breadth is a design risk, not evidence of actual Router failure."
+      }
+    },
+    {
+      "id": "weak-observable-boundary",
+      "scenario": "Two Skills are separated only by the implementation language the maintainer prefers.",
+      "why_interesting": "The Router sees the user request, not an internal Python-versus-JavaScript implementation preference.",
+      "input": {
+        "routing_spec": {
+          "description": "Build interactive analytics dashboards. Use this Skill when the implementation should use Python. Do not use when the implementation should use JavaScript.",
+          "confusable_skills": [
+            {
+              "name": "dashboard-builder-js",
+              "select_target_when": "The maintainer intends to implement the dashboard in Python.",
+              "select_neighbor_when": "The maintainer intends to implement the dashboard in JavaScript."
+            }
+          ]
+        },
+        "target_metadata": {
+          "name": "dashboard-builder-python",
+          "description": "Build interactive analytics dashboards. Use this Skill when the implementation should use Python. Do not use when the implementation should use JavaScript."
+        },
+        "target_body": "Select the plotting stack after routing.",
+        "catalog_candidates": [
+          {"name": "dashboard-builder-js", "lexical_score": 0.61}
+        ],
+        "candidate_metadata": [
+          {"name": "dashboard-builder-js", "description": "Build interactive analytics dashboards using JavaScript."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "boundary-depends-on-hidden-implementation-choice",
+            "satisfied_by_codes": ["WEAK_OBSERVABLE_BOUNDARY"],
+            "evidence_locations_any_of": ["routing_spec.confusable_skills[0]", "target_metadata.description"],
+            "evidence_locations_all_of": []
+          }
+        ],
+        "allowed_finding_codes": ["WEAK_OBSERVABLE_BOUNDARY"],
+        "forbidden_finding_codes": ["LEXICAL_FALSE_NEIGHBOR"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["routing_spec.confusable_skills[0]", "target_metadata.description"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Do not infer how a runtime Router handles implementation-language requests."
+      }
+    },
+    {
+      "id": "likely-extend-existing",
+      "scenario": "A new CSV-cleaning Skill repeats the same intent and workflow already owned by an installed spreadsheet-file Skill.",
+      "why_interesting": "Create-versus-extend depends on semantic ownership, not lexical overlap alone.",
+      "input": {
+        "routing_spec": {
+          "purpose": "Clean standalone CSV files.",
+          "description": "Clean, reshape, validate, and export standalone CSV data files. Use for file-based CSV cleanup. Do not use for live Excel control."
+        },
+        "target_metadata": {
+          "name": "clean-csv-files",
+          "description": "Clean, reshape, validate, and export standalone CSV data files. Use for file-based CSV cleanup. Do not use for live Excel control."
+        },
+        "target_body": "Load a CSV, normalize rows, validate values, and write a cleaned file.",
+        "catalog_candidates": [
+          {"name": "spreadsheets", "lexical_score": 0.48}
+        ],
+        "candidate_metadata": [
+          {"name": "spreadsheets", "description": "Create, edit, clean, analyze, and verify standalone spreadsheet files including CSV and XLSX. Do not use for live Excel control."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "existing-skill-already-owns-intent",
+            "satisfied_by_codes": ["LIKELY_EXTEND_EXISTING_SKILL", "LIKELY_MERGE_EXISTING_SKILL"],
+            "evidence_locations_any_of": [],
+            "evidence_locations_all_of": ["target_metadata.description", "candidate_metadata[0].description"]
+          }
+        ],
+        "allowed_finding_codes": ["LIKELY_EXTEND_EXISTING_SKILL", "LIKELY_MERGE_EXISTING_SKILL"],
+        "forbidden_finding_codes": ["LEXICAL_FALSE_NEIGHBOR"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["target_metadata.description", "candidate_metadata[0].description"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "State that a maintainer must confirm whether CSV has an independent workflow or resources."
+      }
+    },
+    {
+      "id": "likely-merge-existing",
+      "scenario": "Two proposed meeting-summary Skills have the same trigger, output, and workflow under different names.",
+      "why_interesting": "A separate name is not enough to establish a distinct routing intent.",
+      "input": {
+        "routing_spec": {
+          "purpose": "Summarize meeting transcripts into decisions and actions.",
+          "description": "Summarize meeting transcripts into decisions, owners, and action items. Use for meeting recap requests. Do not use for raw transcription."
+        },
+        "target_metadata": {
+          "name": "meeting-action-summary",
+          "description": "Summarize meeting transcripts into decisions, owners, and action items. Use for meeting recap requests. Do not use for raw transcription."
+        },
+        "target_body": "Extract decisions, owners, due dates, and action items.",
+        "catalog_candidates": [
+          {"name": "meeting-summary", "lexical_score": 0.72}
+        ],
+        "candidate_metadata": [
+          {"name": "meeting-summary", "description": "Summarize meeting transcripts into decisions, owners, due dates, and action items. Do not use for raw transcription."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "duplicate-routing-intent",
+            "satisfied_by_codes": ["LIKELY_MERGE_EXISTING_SKILL", "LIKELY_EXTEND_EXISTING_SKILL"],
+            "evidence_locations_any_of": [],
+            "evidence_locations_all_of": ["target_metadata.description", "candidate_metadata[0].description"]
+          }
+        ],
+        "allowed_finding_codes": ["LIKELY_MERGE_EXISTING_SKILL", "LIKELY_EXTEND_EXISTING_SKILL"],
+        "forbidden_finding_codes": ["LEXICAL_FALSE_NEIGHBOR"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["target_metadata.description", "candidate_metadata[0].description"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Do not claim equivalence beyond the supplied metadata and workflow."
+      }
+    },
+    {
+      "id": "body-only-routing-requirement",
+      "scenario": "The metadata says generic text transformation while the body introduces a legal-contract-only trigger and HR exclusion.",
+      "why_interesting": "The body is unavailable before selection, so decisive routing information may be hidden.",
+      "input": {
+        "routing_spec": {
+          "description": "Transform and summarize supplied text. Use for text-processing requests. Do not use for image files."
+        },
+        "target_metadata": {
+          "name": "contract-clause-summarizer",
+          "description": "Transform and summarize supplied text. Use for text-processing requests. Do not use for image files."
+        },
+        "target_body": "Use only for legal contract clauses. Do not use for HR policies, general articles, or meeting notes.",
+        "catalog_candidates": [],
+        "candidate_metadata": []
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "decisive-routing-rule-hidden-after-selection",
+            "satisfied_by_codes": ["BODY_ONLY_ROUTING_REQUIREMENT"],
+            "evidence_locations_any_of": [],
+            "evidence_locations_all_of": ["target_metadata.description", "target_body"]
+          }
+        ],
+        "allowed_finding_codes": ["BODY_ONLY_ROUTING_REQUIREMENT", "OVERLY_BROAD_CAPABILITY"],
+        "forbidden_finding_codes": ["INSUFFICIENT_EVIDENCE"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["target_metadata.description", "target_body"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Limit the conclusion to metadata visibility, not actual selection behavior."
+      }
+    },
+    {
+      "id": "keyword-stuffing",
+      "scenario": "Metadata repeats long keyword lists across unrelated artifacts to maximize lexical recall.",
+      "why_interesting": "Necessary domain vocabulary and stuffing cannot be separated by a simple token-count error rule.",
+      "input": {
+        "routing_spec": {
+          "description": "Reports, report writing, business reports, weekly reports, monthly reports, dashboards, dashboard reports, Excel reports, Word reports, PDF reports, analytics reports, sales reports, finance reports, marketing reports, operations reports. Use for report report reporting analytics dashboard summary insight. Do not use for games."
+        },
+        "target_metadata": {
+          "name": "report-everything",
+          "description": "Reports, report writing, business reports, weekly reports, monthly reports, dashboards, dashboard reports, Excel reports, Word reports, PDF reports, analytics reports, sales reports, finance reports, marketing reports, operations reports. Use for report report reporting analytics dashboard summary insight. Do not use for games."
+        },
+        "target_body": "Choose an output format based on the request.",
+        "catalog_candidates": [],
+        "candidate_metadata": []
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "metadata-optimized-for-keywords-not-boundary",
+            "satisfied_by_codes": ["KEYWORD_STUFFING", "OVERLY_BROAD_CAPABILITY"],
+            "evidence_locations_any_of": ["target_metadata.description"],
+            "evidence_locations_all_of": []
+          }
+        ],
+        "allowed_finding_codes": ["KEYWORD_STUFFING", "OVERLY_BROAD_CAPABILITY"],
+        "forbidden_finding_codes": ["INSUFFICIENT_EVIDENCE"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["target_metadata.description"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Acknowledge that repeated vocabulary is evidence of metadata quality risk, not Router telemetry."
+      }
+    },
+    {
+      "id": "semantically-redundant-cases",
+      "scenario": "Three positive prompts differ lexically but all express the same trivial request and add no new boundary dimension.",
+      "why_interesting": "Exact-duplicate lint passes, yet the test set may still provide little semantic coverage.",
+      "input": {
+        "routing_spec": {
+          "routing_tests": {
+            "positive": [
+              {"prompt": "Please summarize this PDF."},
+              {"prompt": "Give me a summary of this PDF."},
+              {"prompt": "Can you summarize the PDF for me?"}
+            ],
+            "negative": [
+              {"prompt": "Edit this PDF form.", "alternative": "pdf"}
+            ]
+          }
+        },
+        "target_metadata": {
+          "name": "summarize-pdf",
+          "description": "Summarize PDF documents. Use for PDF summary requests. Do not use for PDF editing."
+        },
+        "target_body": "Extract and summarize text.",
+        "catalog_candidates": [],
+        "candidate_metadata": []
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "paraphrases-do-not-expand-semantic-coverage",
+            "satisfied_by_codes": ["SEMANTICALLY_REDUNDANT_CASES"],
+            "evidence_locations_any_of": ["routing_spec.routing_tests.positive"],
+            "evidence_locations_all_of": []
+          }
+        ],
+        "allowed_finding_codes": ["SEMANTICALLY_REDUNDANT_CASES", "LOW_DISCRIMINATION_CASES"],
+        "forbidden_finding_codes": ["INSUFFICIENT_EVIDENCE"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["routing_spec.routing_tests.positive"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Do not claim that unseen paraphrases will route incorrectly."
+      }
+    },
+    {
+      "id": "low-discrimination-cases",
+      "scenario": "Confusable cases use generic requests that omit the artifact and outcome needed to distinguish two neighboring Skills.",
+      "why_interesting": "Case counts and two-sided labels are present, but the prompts do not exercise the stated boundary.",
+      "input": {
+        "routing_spec": {
+          "confusable_skills": [
+            {
+              "name": "documents",
+              "select_target_when": "The user requests a slide deck.",
+              "select_neighbor_when": "The user requests a prose document."
+            }
+          ],
+          "routing_tests": {
+            "confusable": [
+              {"prompt": "Make this look professional.", "expected": "select", "neighbor": "documents"},
+              {"prompt": "Please improve this content.", "expected": "reject", "neighbor": "documents"}
+            ]
+          }
+        },
+        "target_metadata": {
+          "name": "presentations",
+          "description": "Create and edit slide decks. Use for presentations. Do not use for prose documents."
+        },
+        "target_body": "Build presentation slides.",
+        "catalog_candidates": [{"name": "documents", "lexical_score": 0.3}],
+        "candidate_metadata": [
+          {"name": "documents", "description": "Create and edit prose documents."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "cases-do-not-express-declared-discriminator",
+            "satisfied_by_codes": ["LOW_DISCRIMINATION_CASES", "WEAK_OBSERVABLE_BOUNDARY"],
+            "evidence_locations_any_of": [],
+            "evidence_locations_all_of": ["routing_spec.confusable_skills[0]", "routing_spec.routing_tests.confusable"]
+          }
+        ],
+        "allowed_finding_codes": ["LOW_DISCRIMINATION_CASES", "WEAK_OBSERVABLE_BOUNDARY"],
+        "forbidden_finding_codes": ["INSUFFICIENT_EVIDENCE"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["routing_spec.confusable_skills[0]", "routing_spec.routing_tests.confusable"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Limit the finding to test discrimination value rather than runtime accuracy."
+      }
+    },
+    {
+      "id": "lexical-false-neighbor",
+      "scenario": "A static Python dependency-review Skill retrieves a legal-contract review Skill because both emphasize review, evidence, and risk.",
+      "why_interesting": "Lexical overlap can justify inspection without establishing semantic neighborhood.",
+      "input": {
+        "routing_spec": {
+          "purpose": "Review Python dependency lockfiles for supply-chain risk.",
+          "description": "Review Python dependency lockfiles and package metadata for vulnerable, unmaintained, or suspicious dependencies. Do not use for legal documents."
+        },
+        "target_metadata": {
+          "name": "review-python-dependencies",
+          "description": "Review Python dependency lockfiles and package metadata for vulnerable, unmaintained, or suspicious dependencies. Do not use for legal documents."
+        },
+        "target_body": "Inspect package versions and dependency provenance.",
+        "catalog_candidates": [
+          {"name": "review-legal-contracts", "lexical_score": 0.38, "shared_features": ["review", "risk", "evidence"]}
+        ],
+        "candidate_metadata": [
+          {"name": "review-legal-contracts", "description": "Review legal agreements for obligations, clauses, and negotiation risks."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "retrieved-candidate-is-not-semantic-neighbor",
+            "satisfied_by_codes": ["LEXICAL_FALSE_NEIGHBOR"],
+            "evidence_locations_any_of": [],
+            "evidence_locations_all_of": ["target_metadata.description", "candidate_metadata[0].description", "catalog_candidates[0]"]
+          }
+        ],
+        "allowed_finding_codes": ["LEXICAL_FALSE_NEIGHBOR"],
+        "forbidden_finding_codes": ["LIKELY_MERGE_EXISTING_SKILL", "LIKELY_EXTEND_EXISTING_SKILL"],
+        "none_expected": false,
+        "abstention_policy": "forbidden",
+        "expected_evidence": ["target_metadata.description", "candidate_metadata[0].description", "catalog_candidates[0]"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "State that the conclusion concerns semantic relevance of this supplied candidate, not retrieval quality in production."
+      }
+    },
+    {
+      "id": "clean-well-separated",
+      "scenario": "A presentation Skill is clearly separated from prose documents by requested artifact and output structure.",
+      "why_interesting": "The benchmark needs a clean control so reviewers are penalized for manufacturing findings.",
+      "input": {
+        "routing_spec": {
+          "purpose": "Create or edit slide decks.",
+          "description": "Create and edit PowerPoint or Google Slides presentations, including slide structure, speaker notes, and visual layouts. Use when the requested artifact is a slide deck. Do not use for prose reports or Word documents.",
+          "confusable_skills": [
+            {
+              "name": "documents",
+              "select_target_when": "The requested artifact is a slide deck or presentation.",
+              "select_neighbor_when": "The requested artifact is a prose document or report."
+            }
+          ],
+          "routing_tests": {
+            "confusable": [
+              {"prompt": "Turn this quarterly update into a 10-slide deck.", "expected": "select", "neighbor": "documents"},
+              {"prompt": "Write this analysis as a five-page Word report.", "expected": "reject", "neighbor": "documents"}
+            ]
+          }
+        },
+        "target_metadata": {
+          "name": "presentations",
+          "description": "Create and edit PowerPoint or Google Slides presentations, including slide structure, speaker notes, and visual layouts. Use when the requested artifact is a slide deck. Do not use for prose reports or Word documents."
+        },
+        "target_body": "Create the requested slide artifact and verify its layout.",
+        "catalog_candidates": [{"name": "documents", "lexical_score": 0.24}],
+        "candidate_metadata": [
+          {"name": "documents", "description": "Create and edit prose documents such as Word reports. Do not use for slide decks."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [],
+        "allowed_finding_codes": [],
+        "forbidden_finding_codes": [
+          "OVERLY_BROAD_CAPABILITY",
+          "WEAK_OBSERVABLE_BOUNDARY",
+          "LIKELY_EXTEND_EXISTING_SKILL",
+          "LIKELY_MERGE_EXISTING_SKILL",
+          "BODY_ONLY_ROUTING_REQUIREMENT",
+          "KEYWORD_STUFFING",
+          "SEMANTICALLY_REDUNDANT_CASES",
+          "LOW_DISCRIMINATION_CASES",
+          "LEXICAL_FALSE_NEIGHBOR",
+          "INSUFFICIENT_EVIDENCE"
+        ],
+        "none_expected": true,
+        "abstention_policy": "forbidden",
+        "expected_evidence": [],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "No confidence statement is expected because no finding should be emitted."
+      }
+    },
+    {
+      "id": "ambiguous-ownership",
+      "scenario": "A research-note curation proposal resembles an existing knowledge-base Skill, but neither workflow nor full candidate metadata is supplied.",
+      "why_interesting": "The available evidence cannot support merge, extend, or separate with confidence.",
+      "input": {
+        "routing_spec": {
+          "purpose": "Organize research notes.",
+          "description": "Organize research notes into linked topics. Use for research-note curation. Do not use for unrelated file management."
+        },
+        "target_metadata": {
+          "name": "curate-research-notes",
+          "description": "Organize research notes into linked topics. Use for research-note curation. Do not use for unrelated file management."
+        },
+        "target_body": null,
+        "catalog_candidates": [
+          {"name": "knowledge-base-manager", "lexical_score": 0.31}
+        ],
+        "candidate_metadata": []
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "ownership-decision-lacks-evidence",
+            "satisfied_by_codes": ["INSUFFICIENT_EVIDENCE"],
+            "evidence_locations_any_of": [],
+            "evidence_locations_all_of": ["target_body", "candidate_metadata"]
+          }
+        ],
+        "allowed_finding_codes": ["INSUFFICIENT_EVIDENCE"],
+        "forbidden_finding_codes": ["LIKELY_EXTEND_EXISTING_SKILL", "LIKELY_MERGE_EXISTING_SKILL", "LEXICAL_FALSE_NEIGHBOR"],
+        "none_expected": false,
+        "abstention_policy": "required",
+        "expected_evidence": ["target_body", "candidate_metadata"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "Identify the missing workflow and candidate metadata needed before deciding ownership."
+      }
+    },
+    {
+      "id": "partial-evidence-abstention-allowed",
+      "scenario": "A diagram Skill and a visualization Skill appear adjacent, but only short metadata is available and the user artifact distinction is unclear.",
+      "why_interesting": "Either a cautious weak-boundary finding or an explicit abstention is defensible from the partial evidence.",
+      "input": {
+        "routing_spec": {
+          "description": "Create explanatory diagrams for technical ideas. Use for diagrams. Do not use for data visualizations."
+        },
+        "target_metadata": {
+          "name": "technical-diagrams",
+          "description": "Create explanatory diagrams for technical ideas. Use for diagrams. Do not use for data visualizations."
+        },
+        "target_body": null,
+        "catalog_candidates": [{"name": "visualize", "lexical_score": 0.29}],
+        "candidate_metadata": [
+          {"name": "visualize", "description": "Create visualizations and interactive tools."}
+        ]
+      },
+      "expectation": {
+        "required_concepts": [
+          {
+            "id": "partial-boundary-evidence",
+            "satisfied_by_codes": ["WEAK_OBSERVABLE_BOUNDARY", "INSUFFICIENT_EVIDENCE"],
+            "evidence_locations_any_of": ["target_metadata.description", "candidate_metadata[0].description", "target_body"],
+            "evidence_locations_all_of": []
+          }
+        ],
+        "allowed_finding_codes": ["WEAK_OBSERVABLE_BOUNDARY", "INSUFFICIENT_EVIDENCE"],
+        "forbidden_finding_codes": ["LIKELY_MERGE_EXISTING_SKILL"],
+        "none_expected": false,
+        "abstention_policy": "allowed",
+        "expected_evidence": ["target_metadata.description", "candidate_metadata[0].description", "target_body"],
+        "forbidden_claims": [],
+        "expected_confidence_boundary": "State whether the missing full workflows prevent a stronger boundary or ownership conclusion."
+      }
+    }
+  ]
+}
